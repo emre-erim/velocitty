@@ -1,3 +1,18 @@
+velocitty (1.1.1+emre1) resolute; urgency=medium
+
+  * Merge Velocitty 1.1.1 and the two fixes after it:
+    - A command that cannot be started no longer takes the session down;
+      the error is shown in the terminal
+    - Fix a startup crash with VTE older than 0.78
+    - GTK's Vulkan renderer is disabled for the terminal's own process:
+      no more seconds of waiting while a sleeping discrete GPU wakes up
+    - The terminal gets the focus back when the menu or the tab overview
+      closes, with splits the active pane
+    - What follows -- on the command line is taken as it is
+    - Translations
+
+ -- Emre <emre.erim@gmail.com>  Thu, 10 Dec 2026 12:00:00 -0000
+
 velocitty (1.0.8+emre1) resolute; urgency=medium
 
   * Merge Velocitty 1.0.8:
@@ -27,6 +42,24 @@ velocitty (1.0.4+emre1) resolute; urgency=medium
     - Fix a startup crash with older PyGObject (LMDE 7, Mint 22.3)
 
  -- Emre <emre.erim@gmail.com>  Sat, 31 Oct 2026 12:00:00 -0000
+
+velocitty (1.1.1) adrien; urgency=medium
+
+  * l10n: Update translations
+
+ -- Clement Lefebvre <root@linuxmint.com>  Tue, 24 Nov 2026 16:52:00 +0000
+
+velocitty (1.1.0) adrien; urgency=medium
+
+  * Focus the terminal when the menu closes or a tab is selected
+
+ -- Clement Lefebvre <root@linuxmint.com>  Wed, 18 Nov 2026 16:39:59 +0000
+
+velocitty (1.0.9) adrien; urgency=medium
+
+  * l10n: Update translations
+
+ -- Clement Lefebvre <root@linuxmint.com>  Mon, 16 Nov 2026 13:51:54 +0000
 
 velocitty (1.0.8) adrien; urgency=medium
 

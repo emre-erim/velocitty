@@ -11,6 +11,12 @@ from velocitty import APP_ID, GETTEXT_DOMAIN, SETTINGS_SCHEMA
 # which is how the desktop file is matched
 GLib.set_prgname(APP_ID)
 
+# GTK's Vulkan renderer loads every Vulkan driver, which wakes a sleeping discrete GPU and
+# stalls the first window for seconds. Removed again in do_startup, so tabs don't inherit it
+VULKAN_DISABLED = "GDK_DISABLE" not in os.environ
+if VULKAN_DISABLED:
+    os.environ["GDK_DISABLE"] = "vulkan"
+
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, Gtk
@@ -63,6 +69,8 @@ class TermApp(Adw.Application):
     def do_startup(self):
         GLib.set_prgname(APP_ID)   # parsed: the windows are made from here on
         Adw.Application.do_startup(self)
+        if VULKAN_DISABLED:
+            os.environ.pop("GDK_DISABLE", None)
         install_fallback_icons(Gdk.Display.get_default())
         # The windows' own icon: X11 panels and window lists (MATE, Xfce...) show this one
         theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
@@ -289,8 +297,9 @@ class TermApp(Adw.Application):
 def with_command_option(argv):
     """The command follows -e, --command or --, and as with xterm the rest of the line belongs to
     it: that part must not be parsed as options. It is folded into one --command= option, quoted
-    for do_command_line to split. A single argument with spaces in it is a whole command line
-    already (that is gnome-terminal's -e)."""
+    for do_command_line to split. What follows -- is taken as it is. After -e or --command, a
+    single argument with spaces in it is a whole command line already (that is gnome-terminal's
+    -e)."""
     for i, arg in enumerate(argv[1:], 1):
         if arg not in ("-e", "--command", "--") and not arg.startswith("--command="):
             continue
@@ -299,7 +308,8 @@ def with_command_option(argv):
             command.insert(0, arg[len("--command="):])
         if not command:
             return argv[:i]
-        return argv[:i] + ["--command=" + (shlex.join(command) if len(command) > 1 else command[0])]
+        verbatim = arg == "--" or len(command) > 1
+        return argv[:i] + ["--command=" + (shlex.join(command) if verbatim else command[0])]
     return argv
 
 

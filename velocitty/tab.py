@@ -85,7 +85,9 @@ class TermTab(Gtk.Overlay):
 
         self.terminal.connect("child-exited", self.on_child_exited)
         self.terminal.connect("notify::window-title", lambda *_: self.update_title())
-        self.terminal.connect("termprop-changed::vte.shell.precmd", self.on_precmd)
+        # Termprops are new in VTE 0.78. Without them the command is typed after a while instead
+        if (Vte.get_major_version(), Vte.get_minor_version()) >= (0, 78):
+            self.terminal.connect("termprop-changed::vte.shell.precmd", self.on_precmd)
 
         scroll = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
         scroll.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
@@ -124,7 +126,7 @@ class TermTab(Gtk.Overlay):
                 "PROMPT_DIRTRIM=%d" % self.settings.get_int("prompt-folders")]
         self.terminal.spawn_async(
             Vte.PtyFlags.DEFAULT, cwd or GLib.get_home_dir(), command or self.shell_argv(), env,
-            GLib.SpawnFlags.DEFAULT, None, None, -1, None, self.on_spawned)
+            GLib.SpawnFlags.SEARCH_PATH_FROM_ENVP, None, None, -1, None, self.on_spawned)
         GLib.timeout_add(500, self.poll)
 
     def do_grab_focus(self):
@@ -300,7 +302,9 @@ class TermTab(Gtk.Overlay):
         if pty is not None:
             # Kill whatever is running in the shell
             try:
-                os.killpg(os.tcgetpgrp(pty.get_fd()), signal.SIGHUP)
+                pgid = os.tcgetpgrp(pty.get_fd())
+                if pgid > 0:
+                    os.killpg(pgid, signal.SIGHUP)
             except OSError:
                 pass
         if self.shell_pid:
@@ -324,6 +328,12 @@ class TermTab(Gtk.Overlay):
         return GLib.SOURCE_REMOVE
 
     def on_spawned(self, terminal, pid, error):
+        if error or pid <= 0:
+            self.shell_pid = None
+            self.pending_command = ""
+            if error:
+                terminal.feed((error.message + "\r\n").encode())
+            return
         self.shell_pid = pid
         # The shell starts once, so its startup files are read once. The command is typed when the
         # first prompt is shown, or after a while for a shell that doesn't tell us
@@ -555,6 +565,7 @@ class TermTab(Gtk.Overlay):
         if has_link:
             self.menu.remove(0)   # the link entries are only in the menu of a link
         GLib.idle_add(popover.unparent)
+        GLib.idle_add(self.window.focus_terminal)
 
     def popup_menu(self, x, y, height=1):
         self.actions.lookup_action("copy").set_enabled(self.terminal.get_has_selection())
